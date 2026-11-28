@@ -193,6 +193,17 @@ func _paint(c: CanvasItem) -> void:
 	c.draw_rect(Rect2(0, b_top, W, b_bot - b_top), wall)
 	for k in 6:
 		c.draw_rect(Rect2(0, b_top + k * (b_bot - b_top) / 6.0, W, 3.0), wall.darkened(0.15))
+	# sillares: juntas verticales desfasadas por hilada y tono variable por bloque
+	var rows_b := 6
+	var row_h := (b_bot - b_top) / float(rows_b)
+	for rw in rows_b:
+		var bx := -(rw % 2) * 70.0
+		while bx < W:
+			var shade := r.randf_range(-0.06, 0.06)
+			var bc := wall.lightened(shade) if shade > 0.0 else wall.darkened(-shade)
+			c.draw_rect(Rect2(bx + 2, b_top + rw * row_h + 3, 136, row_h - 5), Color(bc.r, bc.g, bc.b, 0.55))
+			c.draw_line(Vector2(bx, b_top + rw * row_h + 3), Vector2(bx, b_top + (rw + 1) * row_h), wall.darkened(0.32), 3.0)
+			bx += 140.0
 	c.draw_rect(Rect2(0, b_top, W, 0.16 * PPM), gold)
 	c.draw_rect(Rect2(0, b_top + 0.16 * PPM, W, 0.05 * PPM), Color("8a5a12"))
 	c.draw_rect(Rect2(0, b_top - 5.0, W, 5.0), Color("2a1a0c"))
@@ -218,6 +229,13 @@ func _paint(c: CanvasItem) -> void:
 		var f2 := (sy - s0) / float(SAND_H)
 		var dc := sand.darkened(r.randf_range(0.08, 0.2)) if r.randf() < 0.6 else sand.lightened(r.randf_range(0.06, 0.15))
 		c.draw_circle(Vector2(sx, sy), r.randf_range(1.5, 3.0) * (0.7 + f2), dc)
+	# foco de luz sobre el centro de la arena y sombra hacia el muro
+	c.draw_set_transform(Vector2(W * 0.5, s0 + SAND_H * 0.42), 0.0, Vector2(1.0, 0.26))
+	for k in 10:
+		c.draw_circle(Vector2.ZERO, 1500.0 - k * 130.0, Color(1.0, 0.93, 0.7, 0.035))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for k in 14:
+		c.draw_rect(Rect2(0, s0 + k * 5.0, W, 5.0), Color(0.12, 0.06, 0.0, 0.22 * (1.0 - float(k) / 14.0)))
 	# huellas y manchas largas
 	for k in 24:
 		var sx := r.randf() * W

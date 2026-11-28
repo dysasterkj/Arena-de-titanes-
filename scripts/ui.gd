@@ -698,6 +698,24 @@ func open_train() -> void:
 # ---------- Batalla ----------
 func _build_battle() -> void:
 	var b := _page("battle")
+	# viñeta oscura en los bordes para dar profundidad al escenario
+	var vg := TextureRect.new()
+	var vgt := GradientTexture2D.new()
+	vgt.fill = GradientTexture2D.FILL_RADIAL
+	vgt.fill_from = Vector2(0.5, 0.42)
+	vgt.fill_to = Vector2(1.0, 1.05)
+	var vgr := Gradient.new()
+	vgr.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	vgr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.0), Color(0.04, 0.01, 0, 0.62)])
+	vgt.gradient = vgr
+	vgt.width = 256
+	vgt.height = 256
+	vg.texture = vgt
+	vg.stretch_mode = TextureRect.STRETCH_SCALE
+	vg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.add_child(vg)
 	# HUD estilo S&S: pociones de vida y energía + placa con el nombre
 	e_name = Label.new()
 	e_hp = ProgressBar.new()
@@ -741,6 +759,36 @@ func _build_battle() -> void:
 	float_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	b.add_child(float_layer)
 	b.move_child(tab_pop, -1)
+
+
+## Cartel de presentación "A  VS  B" que cruza la arena al empezar el combate.
+func show_vs(pn: String, pl: int, en: String, el: int, boss: bool) -> void:
+	var band := Panel.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.02, 0.01, 0.88), 0, Color("d4a72c"), 3))
+	float_layer.add_child(band)
+	_place(band, 0, 150, W, 112)
+	var sides := [[pn, "Nivel %d" % pl, 6.0, Color("fff3c4")], [en, ("Jefe · Nivel %d" if boss else "Nivel %d") % el, W - 186.0, Color("fca5a5")]]
+	for s in sides:
+		var n := _lbl(String(s[0]), 20, s[3], HORIZONTAL_ALIGNMENT_CENTER)
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(n)
+		_place(n, float(s[2]), 22, 180, 52)
+		var l := _lbl(String(s[1]), 14, Color("d6c9a6"), HORIZONTAL_ALIGNMENT_CENTER)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		band.add_child(l)
+		_place(l, float(s[2]), 76, 180, 24)
+	var vs := _lbl("VS", 54, Color("f2c94c"), HORIZONTAL_ALIGNMENT_CENTER)
+	vs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(vs)
+	_place(vs, W * 0.5 - 50.0, 20, 100, 76)
+	band.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(band, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(0.75)
+	tw.tween_property(band, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(band.queue_free)
 
 
 func show_battle() -> void:

@@ -356,6 +356,7 @@ func _start_fight(i: int) -> void:
 	else:
 		ui.set_log("¡%s te desafía!" % e.name)
 	Sfx.play("crowd")
+	ui.show_vs(String(p.get("name", "Tú")), int(p.get("level", 1)), String(e.name), int(e.level), bool(e.get("boss", false)))
 	await get_tree().create_timer(1.3).timeout
 	ui.banner("¡PELEA!")
 	Sfx.play("crowd")
