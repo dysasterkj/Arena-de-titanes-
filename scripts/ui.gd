@@ -39,6 +39,20 @@ const IconScript = preload("res://scripts/item_icon.gd")
 const StoryScript = preload("res://scripts/story.gd")
 const NarratorScript = preload("res://scripts/narrator.gd")
 const PortraitScript = preload("res://scripts/portrait.gd")
+const SceneScript = preload("res://scripts/scene.gd")
+const FONT_TITLE_RES = preload("res://fonts/Cinzel.ttf")
+const FONT_BODY_RES = preload("res://fonts/Lora.ttf")
+var font_title: FontVariation
+var font_body: FontVariation
+
+
+func _make_fonts() -> void:
+	font_title = FontVariation.new()
+	font_title.base_font = FONT_TITLE_RES
+	font_title.variation_opentype = {2003265652: 700}
+	font_body = FontVariation.new()
+	font_body.base_font = FONT_BODY_RES
+	font_body.variation_opentype = {2003265652: 500}
 var story_box: VBoxContainer
 var _reset_armed := false
 var _story_pick := false
@@ -77,7 +91,11 @@ func _ready() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	W = vs.x
 	H = vs.y
+	_make_fonts()
 	root = Control.new()
+	var th := Theme.new()
+	th.default_font = font_body
+	root.theme = th
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -111,6 +129,7 @@ func _lbl(text: String, size: int = 22, color: Color = Color.WHITE, align: int =
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_override("font", font_title if size >= 22 else font_body)
 	if ink_mode:
 		l.add_theme_color_override("font_color", _ink_map(color))
 		l.add_theme_constant_override("outline_size", 0)
@@ -144,6 +163,7 @@ func _btn(text: String, color: Color, size: int = 24, w: float = 300.0, h: float
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_text = true
 	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_override("font", font_title)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var c := color.darkened(0.2)
 		var gold := Color("d4a72c")
@@ -168,6 +188,19 @@ func _btn(text: String, color: Color, size: int = 24, w: float = 300.0, h: float
 	b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.45))
 	b.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02, 0.9))
 	b.add_theme_constant_override("outline_size", 4)
+	var hi := Panel.new()
+	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(1, 1, 1, 0.13)
+	hs.corner_radius_top_left = 11
+	hs.corner_radius_top_right = 11
+	hi.add_theme_stylebox_override("panel", hs)
+	hi.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	hi.offset_left = 4.0
+	hi.offset_right = -4.0
+	hi.offset_top = 4.0
+	hi.offset_bottom = maxf(10.0, h * 0.42)
+	b.add_child(hi)
 	b.pressed.connect(func(): Sfx.play("click"))
 	return b
 
@@ -1043,6 +1076,15 @@ func _gold_rule() -> void:
 	story_box.add_child(r)
 
 
+func _story_scene(ch: int, h: float = 190.0) -> void:
+	var c: Dictionary = StoryScript.CHAPTERS[ch]
+	var sc := Control.new()
+	sc.set_script(SceneScript)
+	sc.tint = Color(String(c.cloth)).lerp(Color(String(c.skin)), 0.35).lightened(0.15)
+	sc.custom_minimum_size = Vector2(0, h)
+	story_box.add_child(sc)
+
+
 func _story_header(top: String, title: String) -> void:
 	story_box.add_child(_ink(top, 16, HORIZONTAL_ALIGNMENT_CENTER, Color("d4a72c")))
 	var t := _ink(title, 30, HORIZONTAL_ALIGNMENT_CENTER, Color("fde68a"))
@@ -1124,6 +1166,7 @@ func _story_lineage() -> void:
 func _story_intro(ch: int) -> void:
 	var c: Dictionary = StoryScript.CHAPTERS[ch]
 	_story_header("CAPÍTULO %d" % (ch + 1), String(c.name))
+	_story_scene(ch, 230.0)
 	var v := VBoxContainer.new()
 	v.add_child(_narr_block(StoryScript.chapter_intro(ch, GameState.story_lineage())))
 	_story_scroll(v)
@@ -1149,6 +1192,7 @@ func _story_intro(ch: int) -> void:
 func _story_outro(ch: int) -> void:
 	var c: Dictionary = StoryScript.CHAPTERS[ch]
 	_story_header("CAPÍTULO %d COMPLETADO" % (ch + 1), String(c.name))
+	_story_scene(ch, 230.0)
 	var v := VBoxContainer.new()
 	v.add_child(_narr_block(StoryScript.chapter_outro(ch, GameState.story_lineage())))
 	_story_scroll(v)
@@ -1201,6 +1245,7 @@ func _story_map(ch: int) -> void:
 	var c: Dictionary = StoryScript.CHAPTERS[ch]
 	var cur := int(st.lv)
 	_story_header("CAPÍTULO %d · %s" % [ch + 1, StoryScript.lineage(lin_id).name], String(c.name))
+	_story_scene(ch, 120.0)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.add_child(_narr_block(StoryScript.level_line(ch, cur, lin_id)))
@@ -1491,6 +1536,7 @@ func _ink(text: String, size: int = 20, align: int = HORIZONTAL_ALIGNMENT_LEFT, 
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_override("font", font_title if size >= 24 else font_body)
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = align as HorizontalAlignment
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
