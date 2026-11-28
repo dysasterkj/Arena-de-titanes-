@@ -34,14 +34,32 @@ func _edge() -> PackedVector2Array:
 
 
 func _draw() -> void:
-	var pts := _edge()
-	var cols := PackedColorArray()
-	for p in pts:
-		var t := clampf((p.x / maxf(size.x, 1.0) * 0.45 + p.y / maxf(size.y, 1.0) * 0.8) / 1.25, 0.0, 1.0)
-		cols.append(Color("ffe2a8").lerp(Color("d98a4a"), pow(t, 1.4)))
-	draw_polygon(pts.duplicate(), cols)
-	var closed := pts.duplicate()
-	closed.append(pts[0])
-	draw_polyline(closed, Color("1a0e05"), 3.0, false)
-	# quemado en los bordes
-	draw_polyline(closed, Color(0.45, 0.2, 0.05, 0.35), 8.0, false)
+	# panel oscuro con marco dorado doble y remaches (estilo elegante)
+	var r := Rect2(Vector2.ZERO, size)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("1d120d")
+	bg.set_corner_radius_all(18)
+	bg.shadow_size = 10
+	bg.shadow_color = Color(0, 0, 0, 0.6)
+	draw_style_box(bg, r)
+	# degradado suave arriba
+	var top := StyleBoxFlat.new()
+	top.bg_color = Color(0.45, 0.28, 0.14, 0.10)
+	top.corner_radius_top_left = 18
+	top.corner_radius_top_right = 18
+	draw_style_box(top, Rect2(3, 3, size.x - 6, minf(size.y * 0.3, 140.0)))
+	var o := StyleBoxFlat.new()
+	o.draw_center = false
+	o.border_color = Color("d4a72c")
+	o.set_border_width_all(3)
+	o.set_corner_radius_all(18)
+	draw_style_box(o, r)
+	var inn := StyleBoxFlat.new()
+	inn.draw_center = false
+	inn.border_color = Color(0.83, 0.65, 0.17, 0.4)
+	inn.set_border_width_all(1)
+	inn.set_corner_radius_all(13)
+	draw_style_box(inn, r.grow(-8))
+	for c in [Vector2(14, 14), Vector2(size.x - 14, 14), Vector2(14, size.y - 14), Vector2(size.x - 14, size.y - 14)]:
+		draw_circle(c, 4.0, Color("1a0e05"))
+		draw_circle(c, 2.6, Color("d4a72c"))

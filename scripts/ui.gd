@@ -38,8 +38,11 @@ const VendorScript = preload("res://scripts/vendor.gd")
 const IconScript = preload("res://scripts/item_icon.gd")
 const StoryScript = preload("res://scripts/story.gd")
 const NarratorScript = preload("res://scripts/narrator.gd")
+const PortraitScript = preload("res://scripts/portrait.gd")
 var story_box: VBoxContainer
 var _reset_armed := false
+var _story_pick := false
+var _story_review := false
 var train_box: VBoxContainer
 var result_box: VBoxContainer
 var update_box: VBoxContainer
@@ -96,20 +99,12 @@ var ink_mode := false
 
 func _ink_map(c: Color) -> Color:
 	if c.is_equal_approx(Color.WHITE):
-		return Color("2a1608")
-	if c.is_equal_approx(C_GOLD):
-		return Color("7c2d12")
-	if c.is_equal_approx(C_MUTED):
-		return Color("5b4636")
-	if c.is_equal_approx(C_GREEN) or c.is_equal_approx(Color("86efac")):
-		return Color("166534")
+		return INK_C
 	if c.is_equal_approx(C_RED):
-		return Color("991b1b")
+		return Color("f87171")
 	if c.is_equal_approx(C_BLUE):
-		return Color("1e3a8a")
-	if c.is_equal_approx(Color("c4b5fd")):
-		return Color("581c87")
-	return c.darkened(0.55)
+		return Color("7dd3fc")
+	return c
 
 
 func _lbl(text: String, size: int = 22, color: Color = Color.WHITE, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -236,6 +231,9 @@ var char_focus := "body"
 
 func _show(id: String) -> void:
 	ink_mode = false
+	if id != "story":
+		_story_pick = false
+		_story_review = false
 	if id != "char":
 		char_focus = "body"
 	if id != "shop" and not preview_ov.is_empty():
@@ -263,7 +261,7 @@ func _build_menu() -> void:
 	m.add_child(t1)
 	_place(t1, 0, 22, W, 52)
 	var t2 := _lbl("TITANES", 84, C_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	t2.add_theme_color_override("font_outline_color", Color("7c2d12"))
+	t2.add_theme_color_override("font_outline_color", Color("fbbf24"))
 	t2.add_theme_constant_override("outline_size", 14)
 	m.add_child(t2)
 	_place(t2, 0, 66, W, 104)
@@ -979,7 +977,7 @@ func open_story() -> void:
 	_reset_armed = false
 	_clear(story_box)
 	var st: Dictionary = GameState.data.story
-	if String(st.lineage) == "":
+	if String(st.lineage) == "" or _story_pick:
 		_story_lineage()
 	else:
 		var ch := int(st.ch)
@@ -987,11 +985,26 @@ func open_story() -> void:
 			_story_end()
 		elif not bool(st.outro_seen):
 			_story_outro(ch - 1)
-		elif not bool(st.intro_seen):
+		elif not bool(st.intro_seen) or _story_review:
 			_story_intro(ch)
 		else:
 			_story_map(ch)
 	_show("story")
+
+
+## Botón "atrás" contextual: vuelve al paso anterior de la historia (o al menú).
+func go_back() -> void:
+	if not pages.has("story") or not (pages["story"] as Control).visible:
+		show_menu()
+		return
+	if _story_pick:
+		_story_pick = false
+		open_story()
+	elif _story_review:
+		_story_review = false
+		open_story()
+	else:
+		show_menu()
 
 
 func _narr_block(text: String) -> Control:
@@ -1003,7 +1016,7 @@ func _narr_block(text: String) -> Control:
 	hb.add_child(np)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(_ink("EL CRONISTA", 15, HORIZONTAL_ALIGNMENT_LEFT, Color("9a3412")))
+	v.add_child(_ink("EL CRONISTA", 15, HORIZONTAL_ALIGNMENT_LEFT, Color("d4a72c")))
 	var l := _ink(text, 18)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(300, 0)
@@ -1022,33 +1035,90 @@ func _story_scroll(content: Control) -> void:
 	story_box.add_child(sc)
 
 
+func _gold_rule() -> void:
+	var r := ColorRect.new()
+	r.color = Color(0.83, 0.65, 0.17, 0.55)
+	r.custom_minimum_size = Vector2(0, 2)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	story_box.add_child(r)
+
+
 func _story_header(top: String, title: String) -> void:
-	story_box.add_child(_ink(top, 17, HORIZONTAL_ALIGNMENT_CENTER, Color("9a3412")))
-	var t := _ink(title, 30, HORIZONTAL_ALIGNMENT_CENTER, Color("7c2d12"))
+	story_box.add_child(_ink(top, 16, HORIZONTAL_ALIGNMENT_CENTER, Color("d4a72c")))
+	var t := _ink(title, 30, HORIZONTAL_ALIGNMENT_CENTER, Color("fde68a"))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story_box.add_child(t)
+	_gold_rule()
+
+
+## Fila de navegación: ATRÁS (paso anterior), MENÚ y, opcionalmente, un botón principal.
+func _story_nav(back_text: String, back_cb: Callable, main: Button = null) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	if back_cb.is_valid():
+		var b := _btn("◀ " + back_text, Color("57534e"), 18, 150, 54)
+		b.pressed.connect(back_cb)
+		row.add_child(b)
+	var m := _btn("MENÚ", Color("78350f"), 18, 120, 54)
+	m.pressed.connect(show_menu)
+	row.add_child(m)
+	if main != null:
+		row.add_child(main)
+	story_box.add_child(row)
 
 
 func _story_lineage() -> void:
 	_story_header("TU HISTORIA", "¿QUIÉN FUISTE?")
-	var l := _ink("Tu linaje cambia la historia: quién te traicionó, tus puntos fuertes y tu aspecto.", 15, HORIZONTAL_ALIGNMENT_CENTER, Color("5b4636"))
+	var l := _ink("Tu linaje cambia la historia: quién te traicionó, tus puntos fuertes y tu aspecto.", 15, HORIZONTAL_ALIGNMENT_CENTER, Color("c9b8a6"))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story_box.add_child(l)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
+	var cur := GameState.story_lineage()
 	for id in StoryScript.ORDER:
 		var lin: Dictionary = StoryScript.lineage(id)
-		var b := _btn("%s
-%s
-%s" % [lin.name, lin.desc, lin.bonus], Color("78350f"), 16, 430, 100)
 		var lid: String = id
-		b.pressed.connect(func():
-			GameState.story_set_lineage(lid)
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(440, 116)
+		card.focus_mode = Control.FOCUS_NONE
+		var sel := lid == cur and String(GameState.data.story.lineage) != ""
+		for stn in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sbx := _sb(Color("2a1810") if stn != "hover" else Color("3a2216"), 14, Color("f2c94c") if sel or stn == "hover" else Color("a3822a"), 3 if sel else 2)
+			sbx.shadow_size = 5
+			sbx.shadow_color = Color(0, 0, 0, 0.5)
+			card.add_theme_stylebox_override(stn, sbx)
+		var hb := HBoxContainer.new()
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_theme_constant_override("separation", 12)
+		hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+		var pt := Control.new()
+		pt.set_script(PortraitScript)
+		hb.add_child(pt)
+		pt.setup(lin)
+		var tv := VBoxContainer.new()
+		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tv.add_theme_constant_override("separation", 2)
+		tv.add_child(_ink(String(lin.name), 22, HORIZONTAL_ALIGNMENT_LEFT, Color("fde68a")))
+		var d := _ink(String(lin.desc), 14, HORIZONTAL_ALIGNMENT_LEFT, Color("e7d9bf"))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(250, 0)
+		tv.add_child(d)
+		tv.add_child(_ink(String(lin.bonus), 13, HORIZONTAL_ALIGNMENT_LEFT, Color("86efac")))
+		hb.add_child(tv)
+		card.add_child(hb)
+		card.pressed.connect(func():
+			Sfx.play("click")
+			if String(GameState.data.story.lineage) != lid:
+				GameState.story_set_lineage(lid)
+			_story_pick = false
 			preview_changed.emit()
 			open_story())
-		v.add_child(b)
+		v.add_child(card)
 	_story_scroll(v)
-	_back_row(story_box)
+	_story_nav("ATRÁS", go_back if _story_pick else Callable())
 
 
 func _story_intro(ch: int) -> void:
@@ -1057,12 +1127,23 @@ func _story_intro(ch: int) -> void:
 	var v := VBoxContainer.new()
 	v.add_child(_narr_block(StoryScript.chapter_intro(ch, GameState.story_lineage())))
 	_story_scroll(v)
-	var go := _btn("ADELANTE", Color("b91c1c"), 26, 280, 60)
+	var go := _btn("ADELANTE", Color("b91c1c"), 22, 160, 54)
 	go.pressed.connect(func():
 		GameState.data.story.intro_seen = true
+		_story_review = false
 		GameState.save_game()
 		open_story())
-	_center(story_box, go)
+	var can_pick: bool = ch == 0 and GameState.data.story.done.is_empty()
+	var back_cb := Callable()
+	if _story_review:
+		back_cb = func():
+			_story_review = false
+			open_story()
+	elif can_pick:
+		back_cb = func():
+			_story_pick = true
+			open_story()
+	_story_nav("ATRÁS", back_cb, go)
 
 
 func _story_outro(ch: int) -> void:
@@ -1071,12 +1152,12 @@ func _story_outro(ch: int) -> void:
 	var v := VBoxContainer.new()
 	v.add_child(_narr_block(StoryScript.chapter_outro(ch, GameState.story_lineage())))
 	_story_scroll(v)
-	var go := _btn("SIGUIENTE", Color("b91c1c"), 26, 280, 60)
+	var go := _btn("SIGUIENTE", Color("b91c1c"), 22, 170, 54)
 	go.pressed.connect(func():
 		GameState.data.story.outro_seen = true
 		GameState.save_game()
 		open_story())
-	_center(story_box, go)
+	_story_nav("", Callable(), go)
 
 
 func _story_end() -> void:
@@ -1097,7 +1178,7 @@ func _story_end() -> void:
 			open_story())
 		cv.add_child(br)
 		_story_scroll(cv)
-		_back_row(story_box)
+		_story_nav("", Callable())
 		return
 	_story_header("FIN · " + ("VENGANZA" if ending == "venganza" else "REDENCIÓN"), "CENIZAS DEL COLISEO")
 	var v := VBoxContainer.new()
@@ -1106,13 +1187,12 @@ func _story_end() -> void:
 	else:
 		v.add_child(_narr_block("Así termina la leyenda del gladiador que volvió de las Minas de Ceniza. Bajaste la espada cuando todos esperaban sangre, y esa fue tu mayor victoria. Los esclavos de las Minas fueron liberados y la arena abrió sus puertas a todos los pueblos. Tu nombre se canta con respeto. Puedes volver a empezar con otro linaje para ver otra versión de la historia."))
 	_story_scroll(v)
-	var again := _btn("EMPEZAR OTRA HISTORIA", Color("7e22ce"), 20, 340, 56)
+	var again := _btn("OTRA HISTORIA", Color("7e22ce"), 18, 200, 54)
 	again.pressed.connect(func():
 		GameState.story_reset()
 		preview_changed.emit()
 		open_story())
-	_center(story_box, again)
-	_back_row(story_box)
+	_story_nav("", Callable(), again)
 
 
 func _story_map(ch: int) -> void:
@@ -1124,7 +1204,7 @@ func _story_map(ch: int) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.add_child(_narr_block(StoryScript.level_line(ch, cur, lin_id)))
-	v.add_child(_ink("Cada nivel es más difícil. Al final espera el jefe.", 14, HORIZONTAL_ALIGNMENT_CENTER, Color("5b4636")))
+	v.add_child(_ink("Cada nivel es más difícil. Al final espera el jefe.", 14, HORIZONTAL_ALIGNMENT_CENTER, Color("c9b8a6")))
 	for i in StoryScript.LEVELS:
 		var open := i <= cur
 		var done := GameState.story_done(ch, i)
@@ -1135,20 +1215,13 @@ func _story_map(ch: int) -> void:
 		var r: Dictionary = StoryScript.reward(ch, i, not done)
 		var label := "Nivel %d · %s%s" % [i + 1, nm, "   ★ JEFE" if boss else ""]
 		var sub := "Premio: ● %d · %d XP%s" % [int(r.gold), int(r.xp), "   (ganado)" if done else ""]
-		var b := _btn("%s
-%s" % [label, sub] if open else "Nivel %d · ???" % (i + 1), Color("15803d") if done else (Color("b91c1c") if i == cur else Color("78350f")), 17, 430, 62)
+		var b := _btn("%s\n%s" % [label, sub] if open else "Nivel %d · ???" % (i + 1), Color("15803d") if done else (Color("b91c1c") if i == cur else Color("78350f")), 17, 430, 62)
 		b.disabled = not open
 		var li := i
 		b.pressed.connect(func(): story_fight.emit(ch, li))
 		v.add_child(b)
 	_story_scroll(v)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	var back := _btn("VOLVER", Color("78350f"), 20, 170, 50)
-	back.pressed.connect(show_menu)
-	row.add_child(back)
-	var rst := _btn("REINICIAR", Color("57534e"), 16, 170, 50)
+	var rst := _btn("REINICIAR", Color("44403c"), 14, 130, 54)
 	rst.pressed.connect(func():
 		if not _reset_armed:
 			_reset_armed = true
@@ -1157,8 +1230,9 @@ func _story_map(ch: int) -> void:
 			GameState.story_reset()
 			preview_changed.emit()
 			open_story())
-	row.add_child(rst)
-	story_box.add_child(row)
+	_story_nav("ATRÁS", func():
+		_story_review = true
+		open_story(), rst)
 
 
 # ---------- Resultado ----------
@@ -1170,7 +1244,7 @@ func _build_result() -> void:
 
 func show_result(win: bool, title: String, lines: Array, can_continue: bool = true) -> void:
 	_clear(result_box)
-	result_box.add_child(_ink(title, 38, HORIZONTAL_ALIGNMENT_CENTER, Color("166534") if win else Color("991b1b")))
+	result_box.add_child(_ink(title, 38, HORIZONTAL_ALIGNMENT_CENTER, Color("4ade80") if win else Color("f87171")))
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1180,7 +1254,7 @@ func show_result(win: bool, title: String, lines: Array, can_continue: bool = tr
 	sc.add_child(v)
 	for ln in lines:
 		var s := String(ln)
-		var l := _ink(s, 19, HORIZONTAL_ALIGNMENT_CENTER, Color("7c2d12") if s.begins_with("¡") else INK_C)
+		var l := _ink(s, 19, HORIZONTAL_ALIGNMENT_CENTER, Color("fbbf24") if s.begins_with("¡") else INK_C)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size = Vector2(440, 0)
 		v.add_child(l)
@@ -1228,10 +1302,10 @@ func open_char() -> void:
 	le.text = String(GameState.data.get("name", "Gladiador"))
 	le.max_length = 14
 	le.add_theme_font_size_override("font_size", 22)
-	le.add_theme_color_override("font_color", INK_C)
+	le.add_theme_color_override("font_color", FIELD_C)
 	var lsb := StyleBoxFlat.new()
 	lsb.bg_color = Color("ffe9b8")
-	lsb.border_color = INK_C
+	lsb.border_color = FIELD_C
 	lsb.set_border_width_all(2)
 	lsb.content_margin_left = 8
 	le.add_theme_stylebox_override("normal", lsb)
@@ -1278,10 +1352,10 @@ func open_char() -> void:
 			sw.color = Color(val)
 			sw.custom_minimum_size = Vector2(26, 26)
 			hb.add_child(sw)
-		var vl := _ink(GameState.char_value_name(key), 18, HORIZONTAL_ALIGNMENT_LEFT, Color("7c2d12"))
+		var vl := _ink(GameState.char_value_name(key), 18, HORIZONTAL_ALIGNMENT_LEFT, Color("fbbf24"))
 		hb.add_child(vl)
 		char_box.add_child(hb)
-	char_box.add_child(_ink("puntos de habilidad: %d" % int(GameState.data.points), 18, HORIZONTAL_ALIGNMENT_LEFT, Color("7c2d12")))
+	char_box.add_child(_ink("puntos de habilidad: %d" % int(GameState.data.points), 18, HORIZONTAL_ALIGNMENT_LEFT, Color("fbbf24")))
 	var sg := GridContainer.new()
 	sg.columns = 2
 	sg.add_theme_constant_override("h_separation", 24)
@@ -1303,12 +1377,12 @@ func open_char() -> void:
 	char_box.add_child(sg)
 	var fx: Array = GameState.body_effects_text()
 	for g in fx[0]:
-		var gl := _ink("+ " + String(g), 14, HORIZONTAL_ALIGNMENT_LEFT, Color("166534"))
+		var gl := _ink("+ " + String(g), 14, HORIZONTAL_ALIGNMENT_LEFT, Color("86efac"))
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		gl.custom_minimum_size = Vector2(440, 0)
 		char_box.add_child(gl)
 	for b in fx[1]:
-		var bl := _ink("- " + String(b), 14, HORIZONTAL_ALIGNMENT_LEFT, Color("991b1b"))
+		var bl := _ink("- " + String(b), 14, HORIZONTAL_ALIGNMENT_LEFT, Color("fca5a5"))
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.custom_minimum_size = Vector2(440, 0)
 		char_box.add_child(bl)
@@ -1389,7 +1463,8 @@ func banner(text: String, color: Color = C_GOLD, size: int = 76) -> void:
 	tw.tween_property(l, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(l.queue_free)
 const ParchScript = preload("res://scripts/parchment.gd")
-const INK_C := Color("2a1608")
+const INK_C := Color("f1e3c8")
+const FIELD_C := Color("2a1608")
 
 
 func _parch(parent: Control, rect: Rect2, seed_v: int = 1) -> VBoxContainer:
@@ -1504,10 +1579,10 @@ func _build_tabs(b: Control) -> void:
 		t.text = names[k]
 		t.add_theme_font_size_override("font_size", 14)
 		for st in ["normal", "hover", "pressed", "focus"]:
-			var s := _sb(Color("e8a317") if st != "pressed" else Color("b8790f"), 3, INK_C, 2)
+			var s := _sb(Color("e8a317") if st != "pressed" else Color("b8790f"), 3, FIELD_C, 2)
 			t.add_theme_stylebox_override(st, s)
 		for cn in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			t.add_theme_color_override(cn, INK_C)
+			t.add_theme_color_override(cn, FIELD_C)
 		b.add_child(t)
 		_place(t, x, 6, 64, 28)
 		x += 66.0

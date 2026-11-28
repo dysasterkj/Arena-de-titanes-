@@ -1352,6 +1352,15 @@ func _on_swung() -> void:
 		cam_punch = 2.0
 
 
+func _notification(what: int) -> void:
+	# Botón "atrás" de Android: retrocede un paso; en el menú principal sale del juego.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and state == State.MENU and ui != null:
+		if (ui.pages["menu"] as Control).visible:
+			get_tree().quit()
+		else:
+			ui.go_back()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state != State.MENU or cam_mode == "none":
 		return
