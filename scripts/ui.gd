@@ -150,21 +150,29 @@ func _btn(text: String, color: Color, size: int = 24, w: float = 300.0, h: float
 	b.clip_text = true
 	b.add_theme_font_size_override("font_size", size)
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		var c := color
+		var c := color.darkened(0.2)
+		var gold := Color("d4a72c")
 		if st == "hover":
-			c = color.lightened(0.1)
+			c = color
+			gold = Color("f2c94c")
 		elif st == "pressed":
-			c = color.darkened(0.22)
+			c = color.darkened(0.45)
 		elif st == "disabled":
-			c = Color(0.25, 0.22, 0.2)
-		var s := _sb(c, 16, c.lightened(0.35) if st != "disabled" else Color(0.38, 0.34, 0.3), 3)
-		s.shadow_size = 5
-		s.shadow_color = Color(0, 0, 0, 0.4)
+			c = Color(0.2, 0.17, 0.15)
+			gold = Color(0.38, 0.32, 0.22)
+		var s := _sb(c, 14, gold, 3)
+		s.border_color = gold
+		s.shadow_size = 6
+		s.shadow_color = Color(0, 0, 0, 0.5)
 		s.shadow_offset = Vector2(0, 3)
+		s.content_margin_top = 4
+		s.content_margin_bottom = 8
 		b.add_theme_stylebox_override(st, s)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color(0.65, 0.6, 0.55))
+		b.add_theme_color_override(c, Color("fff3c4"))
+	b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.45))
+	b.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02, 0.9))
+	b.add_theme_constant_override("outline_size", 4)
 	b.pressed.connect(func(): Sfx.play("click"))
 	return b
 
