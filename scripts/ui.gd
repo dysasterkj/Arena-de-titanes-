@@ -627,6 +627,23 @@ func open_train() -> void:
 			open_train())
 		row.add_child(bg)
 		train_box.add_child(row)
+	train_box.add_child(_lbl("ENCANTAR ARMA   (activo: %s)" % (String(GameState.ENCHANTS[GameState.enchant()].name) if GameState.enchant() != "" else "ninguno"), 17, C_GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var er := HBoxContainer.new()
+	er.alignment = BoxContainer.ALIGNMENT_CENTER
+	er.add_theme_constant_override("separation", 4)
+	for eid in GameState.ENCHANTS:
+		var ed: Dictionary = GameState.ENCHANTS[eid]
+		var on: bool = GameState.enchant() == String(eid)
+		var eb := _btn("%s\n● %d" % [ed.name, int(ed.cost)] if not on else "%s\nACTIVO" % ed.name, Color(String(ed.color)).darkened(0.35), 12, 108, 46)
+		eb.tooltip_text = String(ed.desc)
+		eb.disabled = on or int(GameState.data.gold) < int(ed.cost)
+		var cid: String = eid
+		eb.pressed.connect(func():
+			if GameState.buy_enchant(cid):
+				Sfx.play("buy")
+			open_train())
+		er.add_child(eb)
+	train_box.add_child(er)
 	var sk := "Poderes: "
 	var names: Array = []
 	for s in GameState.SKILLS:
@@ -885,6 +902,10 @@ func _build_actions() -> void:
 		var dl := _lbl("CERCA: más críticos y empujar" if near else "LEJOS: acércate o usa magia/lanza", 16, C_GREEN if near else C_BLUE)
 		dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(dl)
+		var md := String(cur_actions.get("mode", "NORMAL"))
+		var mb := _btn("GOLPE: " + md, Color("b45309") if md == "NORMAL" else (Color("b91c1c") if md == "POTENTE" else Color("0369a1")), 12, 128, 28)
+		mb.pressed.connect(func(): action_pressed.emit("mode"))
+		head.add_child(mb)
 		var sr := _btn("RENDIRSE", Color("44403c"), 12, 96, 28)
 		sr.pressed.connect(func(): surrender_pressed.emit())
 		head.add_child(sr)
@@ -1051,9 +1072,31 @@ func _story_outro(ch: int) -> void:
 
 
 func _story_end() -> void:
-	_story_header("FIN", "CENIZAS DEL COLISEO")
+	var ending := String(GameState.data.story.get("ending", ""))
+	if ending == "":
+		_story_header("LA ÚLTIMA ELECCIÓN", "EL EMPERADOR HA CAÍDO")
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 12)
+		cv.add_child(_narr_block("El Emperador yace a tus pies, y la arena entera contiene el aliento. Tienes la espada en alto. Todos esperan tu decisión: ¿cobrarás hasta la última deuda... o romperás la cadena de sangre?"))
+		var bv := _btn("VENGANZA\nLa arena sabrá tu nombre con miedo.\n+600 oro · +400 XP", Color("991b1b"), 17, 430, 90)
+		bv.pressed.connect(func():
+			GameState.story_choose_ending("venganza")
+			open_story())
+		cv.add_child(bv)
+		var br := _btn("REDENCIÓN\nLa arena sabrá tu nombre con respeto.\n+300 oro · +700 XP", Color("1d4ed8"), 17, 430, 90)
+		br.pressed.connect(func():
+			GameState.story_choose_ending("redencion")
+			open_story())
+		cv.add_child(br)
+		_story_scroll(cv)
+		_back_row(story_box)
+		return
+	_story_header("FIN · " + ("VENGANZA" if ending == "venganza" else "REDENCIÓN"), "CENIZAS DEL COLISEO")
 	var v := VBoxContainer.new()
-	v.add_child(_narr_block("Así termina la leyenda del gladiador que volvió de las Minas de Ceniza. Venciste a los guardias, a los traidores y al Emperador. La arena guardará tu nombre. Puedes volver a empezar con otro linaje para ver otra versión de la historia."))
+	if ending == "venganza":
+		v.add_child(_narr_block("Así termina la leyenda del gladiador que volvió de las Minas de Ceniza. Cobraste cada deuda con acero y fuego. Los poderosos tiemblan al oír tu nombre, y la arena lo grita hasta quedarse sin voz. Pero en las noches silenciosas, las Minas siguen llamándote. Puedes volver a empezar con otro linaje para ver otra versión de la historia."))
+	else:
+		v.add_child(_narr_block("Así termina la leyenda del gladiador que volvió de las Minas de Ceniza. Bajaste la espada cuando todos esperaban sangre, y esa fue tu mayor victoria. Los esclavos de las Minas fueron liberados y la arena abrió sus puertas a todos los pueblos. Tu nombre se canta con respeto. Puedes volver a empezar con otro linaje para ver otra versión de la historia."))
 	_story_scroll(v)
 	var again := _btn("EMPEZAR OTRA HISTORIA", Color("7e22ce"), 20, 340, 56)
 	again.pressed.connect(func():

@@ -407,11 +407,29 @@ func _crit_chance(att: Dictionary, near_melee: bool, zone: String) -> float:
 	return 0.025 + (0.07 if near_melee else 0.0) + (0.03 if zone == "head" else 0.0) + float(att.fue) * 0.0015
 
 
+const MODES := [
+	{"name": "RÁPIDO", "cost": -2.0, "mult": 0.7, "acc": 0.12},
+	{"name": "NORMAL", "cost": 0.0, "mult": 1.0, "acc": 0.0},
+	{"name": "POTENTE", "cost": 4.0, "mult": 1.5, "acc": -0.14},
+]
+var atk_mode := 1
+
+
+## Ataque base de una zona con el modo (rápido / normal / potente) aplicado.
+func _moded(id: String) -> Dictionary:
+	var a: Dictionary = (ACT[id] as Dictionary).duplicate()
+	var m: Dictionary = MODES[atk_mode]
+	a.cost = maxf(2.0, float(a.cost) + float(m.cost))
+	a.mult = float(a.mult) * float(m.mult)
+	a.acc = float(a.acc) + float(m.acc)
+	return a
+
+
 func _player_actions() -> Dictionary:
 	var main: Array = []
 	var far := _gap() > NEAR_GAP + 0.6
 	for id in ["head", "body", "legs"]:
-		var a: Dictionary = ACT[id]
+		var a: Dictionary = _moded(id)
 		var ch := int(round(_chance(p, e, float(a.acc) - (0.1 if far else 0.0), String(a.anim)) * 100.0))
 		var cr := int(round(_crit_chance(p, not far, String(a.zone)) * 100.0))
 		main.append({"id": id, "label": a.label, "sub": "%d EN · %d%% · crít %d%%" % [int(a.cost), ch, cr], "enabled": float(p.en) >= float(a.cost), "icon": id})
@@ -443,7 +461,7 @@ func _player_actions() -> Dictionary:
 			continue
 		var cnt := GameState.potion_count(String(pid))
 		pots.append({"id": "potion:" + String(pid), "label": "%s (x%d)" % [pd.name, cnt], "sub": String(pd.desc), "enabled": cnt > 0, "icon": "potion_en" if String(pid).begins_with("energia") else ("power" if pid == "furia" else "potion_hp")})
-	return {"main": main, "skills": skills, "potions": pots, "near": not far}
+	return {"main": main, "skills": skills, "potions": pots, "near": not far, "mode": String(MODES[atk_mode].name)}
 
 
 func _player_turn() -> void:
@@ -471,6 +489,11 @@ func _player_turn() -> void:
 func _on_action(id: String) -> void:
 	if busy or state != State.BATTLE:
 		return
+	if id == "mode":
+		atk_mode = (atk_mode + 1) % MODES.size()
+		Sfx.play("click")
+		ui.show_actions(_player_actions())
+		return
 	busy = true
 	ui.hide_actions()
 	var ko := false
@@ -493,7 +516,7 @@ func _on_action(id: String) -> void:
 	elif id.begins_with("skill:"):
 		ko = await _skill(id.substr(6))
 	else:
-		ko = await _melee(p, e, pf, ef, ACT[id])
+		ko = await _melee(p, e, pf, ef, _moded(id))
 	if ko or state != State.BATTLE:
 		return
 	await _enemy_turn()
@@ -717,11 +740,41 @@ func _melee(att: Dictionary, defn: Dictionary, af: Node3D, df: Node3D, spec: Dic
 			print("[test] strike af=%.2f df=%.2f reach=%.2f" % [af.position.x, df.position.x, reach])
 		if will_hit:
 			_apply_damage(att, defn, af, df, _raw_damage(att, float(spec.mult)), {"near_melee": not far, "zone": zone, "strong": float(spec.mult) >= 1.5, "stun": int(spec.get("stun", 0)), "force_crit": will_crit})
+			_enchant_hit(att, defn, af, df, float(spec.mult))
 		else:
 			df.dodge_react()
 			Sfx.play("swing", 1.5, -10.0)
 			ui.float_text(df.global_position + Vector3(0, 2.2, 0), "¡Falló!", Color("e5e7eb"), 30))
 	return await _check_ko(att, defn, df)
+
+
+## Efecto del encantamiento del arma del jugador tras un golpe cuerpo a cuerpo que conecta.
+func _enchant_hit(att: Dictionary, defn: Dictionary, af: Node3D, df: Node3D, mult: float) -> void:
+	var id := String(att.get("enchant", ""))
+	if id == "" or not bool(att.is_player) or float(defn.hp) <= 0.0:
+		return
+	var col := Color(String(GameState.ENCHANTS[id].color))
+	var pos := df.global_position + Vector3(0, 2.0, 0)
+	match id:
+		"fuego", "muerte":
+			var extra := maxi(1, int(round(_raw_damage(att, mult) * (0.3 if id == "fuego" else 0.2))))
+			defn.hp = float(defn.hp) - extra
+			df.set_health(maxf(0.0, float(defn.hp)) / float(defn.max_hp))
+			ui.float_text(pos + Vector3(0.5, 0.4, 0), ("-%d llamas" if id == "fuego" else "-%d maldición") % extra, col, 28)
+			if id == "muerte":
+				var heal := maxi(1, int(extra * 1.5))
+				att.hp = minf(float(att.max_hp), float(att.hp) + heal)
+				af.set_health(float(att.hp) / float(att.max_hp))
+				ui.float_text(af.global_position + Vector3(0, 2.6, 0), "+%d" % heal, Color("4ade80"), 26)
+		"hielo":
+			if rng.randf() < 0.3 and int(defn.stun) <= 0:
+				defn.stun = 1
+				ui.float_text(pos + Vector3(0, 0.6, 0), "¡CONGELADO!", col, 30)
+		"veneno":
+			defn["poison"] = 3
+			ui.float_text(pos + Vector3(0, 0.6, 0), "¡Envenenado!", col, 26)
+	_impact(df.global_position + Vector3(0, 1.3 * df.scl, 0), col, false)
+	_refresh()
 
 
 func _check_ko(att: Dictionary, defn: Dictionary, df: Node3D) -> bool:
@@ -851,6 +904,14 @@ func _enemy_turn() -> void:
 	e.guard = false
 	ef.guard = false
 	e.limp = maxi(0, int(e.limp) - 1)
+	if int(e.get("poison", 0)) > 0:
+		e.poison = int(e.poison) - 1
+		e.hp = float(e.hp) - 5.0
+		ef.set_health(maxf(0.0, float(e.hp)) / float(e.max_hp))
+		ui.float_text(ef.global_position + Vector3(0, 2.6, 0), "-5 veneno", Color("84cc16"), 24)
+		if float(e.hp) <= 0.0:
+			await _end_fight(true)
+			return
 	_refresh()
 	if int(e.stun) > 0:
 		e.stun = int(e.stun) - 1

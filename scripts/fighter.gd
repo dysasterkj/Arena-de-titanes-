@@ -535,6 +535,9 @@ func _p_skirt(c: CanvasItem) -> void:
 		col = Color("1f2937")
 	if bone:
 		col = cloth
+	if _anat() and outfit_style != "toga" and outfit_style != "fur" and kind != "knight":
+		_loincloth(c, w, wst, col)
+		return
 	var pts := PackedVector2Array([Vector2(-wst, -0.02), Vector2(wst, -0.02), Vector2(bot, len), Vector2(bot * 0.5, len + 0.04), Vector2(0, len), Vector2(-bot * 0.5, len + 0.04), Vector2(-bot, len)])
 	_poly(c, pts, col)
 	c.draw_colored_polygon(PackedVector2Array([Vector2(wst * 0.3, 0.0), Vector2(wst, 0.0), Vector2(bot, len), Vector2(bot * 0.5, len + 0.03)]), Color(0, 0, 0, 0.15))
@@ -556,6 +559,30 @@ func _p_skirt(c: CanvasItem) -> void:
 			var a := PI + 0.2 + (PI - 0.4) * k / 8.0
 			var base := Vector2(cos(a) * 0.3 * w, -0.62 * hh + sin(a) * 0.08 + 0.1)
 			_poly(c, PackedVector2Array([base + Vector2(-0.06, 0), base + Vector2(0.06, 0), base + Vector2(0, 0.18)]), trim, 0.016)
+
+
+## Taparrabos de gladiador: faldón central con flecos, tiras laterales y cinturón con hebilla.
+func _loincloth(c: CanvasItem, w: float, wst: float, col: Color) -> void:
+	var len := 0.36
+	var fw := 0.2 * w
+	# tiras laterales de cuero (pteruges)
+	for sx in [-1.0, 1.0]:
+		for k in 3:
+			var x: float = sx * (wst * 0.78 + k * 0.045 * w)
+			_poly(c, PackedVector2Array([Vector2(x - 0.025, 0.0), Vector2(x + 0.025, 0.0), Vector2(x + 0.02, 0.2 - k * 0.03), Vector2(x - 0.02, 0.2 - k * 0.03)]), leather.lightened(0.05 * k), 0.012)
+	# faldón central
+	var flap := PackedVector2Array([Vector2(-fw, -0.02), Vector2(fw, -0.02), Vector2(fw * 0.92, len * 0.7), Vector2(fw * 0.5, len), Vector2(0, len + 0.05), Vector2(-fw * 0.5, len), Vector2(-fw * 0.92, len * 0.7)])
+	_poly(c, flap, col)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(fw * 0.25, 0.0), Vector2(fw, 0.0), Vector2(fw * 0.92, len * 0.7), Vector2(fw * 0.5, len)]), Color(0, 0, 0, 0.16))
+	_line(c, Vector2(-fw + 0.015, len * 0.55), Vector2(fw - 0.015, len * 0.55), 0.03, trim)
+	for k in 3:
+		_line(c, Vector2((-0.07 + k * 0.07) * w, 0.05), Vector2((-0.08 + k * 0.08) * w, len * 0.5), 0.012, col.darkened(0.3))
+	c.draw_circle(Vector2(0, len * 0.55), 0.02, trim.lightened(0.3))
+	# cinturón
+	_poly(c, PackedVector2Array([Vector2(-wst * 1.06, -0.1), Vector2(wst * 1.06, -0.1), Vector2(wst * 1.06, 0.03), Vector2(-wst * 1.06, 0.03)]), leather.darkened(0.15))
+	_line(c, Vector2(-wst * 1.0, -0.035), Vector2(wst * 1.0, -0.035), 0.012, leather.lightened(0.2))
+	_poly(c, PackedVector2Array([Vector2(-0.065, -0.09), Vector2(0.065, -0.09), Vector2(0.065, 0.02), Vector2(-0.065, 0.02)]), trim, 0.02)
+	_ell(c, Vector2(0, -0.035), 0.022, 0.022, trim.darkened(0.3), 0.01)
 
 
 func _p_armor(c: CanvasItem, w: float, wst: float, chw: float, shw: float) -> void:
@@ -860,6 +887,14 @@ func _beard(c: CanvasItem, style: String, bc: Color) -> void:
 			_poly(c, PackedVector2Array([Vector2(-0.245, -0.05), Vector2(-0.24, 0.24), Vector2(-0.1, 0.4), Vector2(0.1, 0.4), Vector2(0.24, 0.24), Vector2(0.245, -0.05), Vector2(0.18, 0.07), Vector2(0.1, 0.09), Vector2(-0.1, 0.09), Vector2(-0.18, 0.07)]), bc, 0.02)
 		"long":
 			_poly(c, PackedVector2Array([Vector2(-0.245, -0.05), Vector2(-0.25, 0.25), Vector2(-0.14, 0.52), Vector2(0, 0.72), Vector2(0.14, 0.52), Vector2(0.25, 0.25), Vector2(0.245, -0.05), Vector2(0.18, 0.07), Vector2(0.1, 0.09), Vector2(-0.1, 0.09), Vector2(-0.18, 0.07)]), bc, 0.02)
+		"trenzas":
+			_poly(c, PackedVector2Array([Vector2(-0.25, -0.05), Vector2(-0.26, 0.26), Vector2(-0.14, 0.44), Vector2(0.14, 0.44), Vector2(0.26, 0.26), Vector2(0.25, -0.05), Vector2(0.18, 0.07), Vector2(0.1, 0.09), Vector2(-0.1, 0.09), Vector2(-0.18, 0.07)]), bc, 0.02)
+			for sx in [-1.0, 1.0]:
+				for k in 4:
+					_poly(c, PackedVector2Array([Vector2(sx * (0.07 + k * 0.001) - 0.03, 0.2 + k * 0.05), Vector2(sx * 0.07 + 0.03, 0.2 + k * 0.05), Vector2(sx * 0.07 + 0.02, 0.26 + k * 0.05), Vector2(sx * 0.07 - 0.02, 0.26 + k * 0.05)]), bc.darkened(0.25), 0.012)
+				c.draw_circle(Vector2(sx * 0.07, 0.46), 0.022, GOLD)
+			for k in 3:
+				_line(c, Vector2(-0.18 + k * 0.18, 0.12), Vector2(-0.16 + k * 0.16, 0.34), 0.01, bc.darkened(0.3))
 		"goatee":
 			_poly(c, PackedVector2Array([Vector2(-0.11, 0.17), Vector2(0.11, 0.17), Vector2(0.08, 0.36), Vector2(0, 0.42), Vector2(-0.08, 0.36)]), bc, 0.02)
 			_poly(c, PackedVector2Array([Vector2(-0.14, 0.09), Vector2(0, 0.075), Vector2(0.14, 0.09), Vector2(0.11, 0.14), Vector2(0, 0.105), Vector2(-0.11, 0.14)]), bc, 0.018)
@@ -1018,14 +1053,25 @@ func _head_troll(c: CanvasItem) -> void:
 func _head_lizard(c: CanvasItem) -> void:
 	for k in 4:
 		_poly(c, PackedVector2Array([Vector2(-0.04 + (k - 1.5) * 0.09, -0.24), Vector2(0.04 + (k - 1.5) * 0.09, -0.24), Vector2((k - 1.5) * 0.09, -0.42 + absf(k - 1.5) * 0.04)]), skin.darkened(0.25), 0.018)
-	_ell(c, Vector2(0, -0.04), 0.23, 0.26, skin)
-	_ell(c, Vector2(0, 0.12), 0.15, 0.13, skin.lightened(0.1))
-	for sx in [-1.0, 1.0]:
-		_ell(c, Vector2(sx * 0.12, -0.1), 0.06, 0.055, Color("fde047"), 0.022)
-		_ell(c, Vector2(sx * 0.12, -0.1), 0.012, 0.045, INK, 0.0)
-		c.draw_circle(Vector2(sx * 0.05, 0.1), 0.013, INK)
-	_mouth(c, 0.2, 0.1, false)
-	_line(c, Vector2(-0.07, 0.24), Vector2(0.07, 0.24), 0.02, Color("f87171"))
+	if _anat():
+		var sh := BodyArt.shade_of(skin)
+		BodyArt.blob(c, PackedVector2Array([Vector2(-0.2, -0.2), Vector2(-0.12, -0.28), Vector2(0.12, -0.28), Vector2(0.2, -0.2), Vector2(0.23, -0.02), Vector2(0.17, 0.1), Vector2(0.1, 0.2), Vector2(0, 0.24), Vector2(-0.1, 0.2), Vector2(-0.17, 0.1), Vector2(-0.23, -0.02)]), skin, sh, Vector2(-0.04, -0.025))
+		BodyArt.blob(c, PackedVector2Array([Vector2(-0.12, 0.0), Vector2(0.12, 0.0), Vector2(0.16, 0.15), Vector2(0.1, 0.27), Vector2(-0.1, 0.27), Vector2(-0.16, 0.15)]), skin.lightened(0.12), sh, Vector2(-0.03, -0.02))
+		for sx in [-1.0, 1.0]:
+			_poly(c, PackedVector2Array([Vector2(sx * 0.04, -0.17), Vector2(sx * 0.2, -0.15), Vector2(sx * 0.2, -0.1), Vector2(sx * 0.04, -0.12)]), skin.darkened(0.2), 0.014)
+			_ell(c, Vector2(sx * 0.12, -0.08), 0.055, 0.04, Color("fde047"), 0.02)
+			_ell(c, Vector2(sx * 0.12, -0.08), 0.011, 0.036, INK, 0.0)
+			_ell(c, Vector2(sx * 0.05, 0.08), 0.014, 0.022, INK, 0.0)
+			_line(c, Vector2(sx * 0.14, 0.05), Vector2(sx * 0.12, 0.2), 0.012, sh.darkened(0.2))
+	else:
+		_ell(c, Vector2(0, -0.04), 0.23, 0.26, skin)
+		_ell(c, Vector2(0, 0.12), 0.15, 0.13, skin.lightened(0.1))
+		for sx in [-1.0, 1.0]:
+			_ell(c, Vector2(sx * 0.12, -0.1), 0.06, 0.055, Color("fde047"), 0.022)
+			_ell(c, Vector2(sx * 0.12, -0.1), 0.012, 0.045, INK, 0.0)
+			c.draw_circle(Vector2(sx * 0.05, 0.1), 0.013, INK)
+	_mouth(c, 0.2, 0.1, true)
+	_line(c, Vector2(-0.07, 0.25), Vector2(0.07, 0.25), 0.02, Color("f87171"))
 	_p_wounds_head(c)
 
 
@@ -1033,10 +1079,20 @@ func _head_minotaur(c: CanvasItem) -> void:
 	for sx in [-1.0, 1.0]:
 		_poly(c, PackedVector2Array([Vector2(sx * 0.2, -0.2), Vector2(sx * 0.42, -0.34), Vector2(sx * 0.56, -0.62), Vector2(sx * 0.46, -0.6), Vector2(sx * 0.36, -0.46), Vector2(sx * 0.15, -0.28)]), Color("f1e3c8"), 0.024)
 		_poly(c, PackedVector2Array([Vector2(sx * 0.22, -0.05), Vector2(sx * 0.46, 0.0), Vector2(sx * 0.3, 0.1)]), skin.darkened(0.1))
-	_ell(c, Vector2(0, -0.04), 0.255, 0.27, skin)
-	_ell(c, Vector2(0, 0.15), 0.17, 0.14, skin.lightened(0.16))
-	for sx in [-1.0, 1.0]:
-		_ell(c, Vector2(sx * 0.07, 0.15), 0.025, 0.035, INK, 0.0)
+	if _anat():
+		var sh := BodyArt.shade_of(skin)
+		BodyArt.blob(c, PackedVector2Array([Vector2(-0.24, -0.2), Vector2(-0.14, -0.3), Vector2(0.14, -0.3), Vector2(0.24, -0.2), Vector2(0.27, -0.02), Vector2(0.22, 0.12), Vector2(0.12, 0.2), Vector2(-0.12, 0.2), Vector2(-0.22, 0.12), Vector2(-0.27, -0.02)]), skin, sh, Vector2(-0.045, -0.03))
+		BodyArt.blob(c, PackedVector2Array([Vector2(-0.15, 0.03), Vector2(0.15, 0.03), Vector2(0.2, 0.18), Vector2(0.12, 0.31), Vector2(-0.12, 0.31), Vector2(-0.2, 0.18)]), skin.lightened(0.16), sh, Vector2(-0.035, -0.025))
+		# mechón de pelo entre los cuernos
+		_poly(c, PackedVector2Array([Vector2(-0.12, -0.28), Vector2(0.0, -0.4), Vector2(0.12, -0.28), Vector2(0.0, -0.24)]), skin.darkened(0.35), 0.016)
+		for sx in [-1.0, 1.0]:
+			_ell(c, Vector2(sx * 0.075, 0.2), 0.03, 0.04, INK, 0.0)
+			_line(c, Vector2(sx * 0.1, 0.1), Vector2(sx * 0.13, 0.28), 0.012, sh.darkened(0.25))
+	else:
+		_ell(c, Vector2(0, -0.04), 0.255, 0.27, skin)
+		_ell(c, Vector2(0, 0.15), 0.17, 0.14, skin.lightened(0.16))
+		for sx in [-1.0, 1.0]:
+			_ell(c, Vector2(sx * 0.07, 0.15), 0.025, 0.035, INK, 0.0)
 	_eyes(c, -0.08, 0.11, 0.05, 0.04, Color("ef4444"), 1.0, INK)
 	c.draw_arc(Vector2(0, 0.26), 0.06, 0.0, PI, 10, Color("fbbf24"), 0.03, false)
 	_line(c, Vector2(0, 0.22), Vector2(0, 0.26), 0.02, Color("fbbf24"))

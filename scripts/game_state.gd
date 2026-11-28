@@ -404,6 +404,45 @@ func story_reset() -> void:
 	save_game()
 
 
+const ENCHANTS := {
+	"fuego": {"name": "FUEGO", "desc": "+30% de daño en llamas", "cost": 250, "color": "f97316"},
+	"hielo": {"name": "HIELO", "desc": "30% de congelar 1 turno", "cost": 250, "color": "7dd3fc"},
+	"veneno": {"name": "VENENO", "desc": "5 de daño por 3 turnos", "cost": 300, "color": "84cc16"},
+	"muerte": {"name": "MUERTE", "desc": "Te cura con cada golpe", "cost": 400, "color": "a78bfa"},
+}
+
+
+func enchant() -> String:
+	return String(data.get("enchant", ""))
+
+
+## Compra (o cambia) el encantamiento del arma. Cuesta oro.
+func buy_enchant(id: String) -> bool:
+	if not ENCHANTS.has(id) or enchant() == id:
+		return false
+	var c := int(ENCHANTS[id].cost)
+	if int(data.gold) < c:
+		return false
+	data.gold = int(data.gold) - c
+	data["enchant"] = id
+	save_game()
+	return true
+
+
+## Elección del final: "venganza" o "redencion". Solo se puede elegir una vez por historia.
+func story_choose_ending(kind: String) -> void:
+	if String(data.story.get("ending", "")) != "":
+		return
+	data.story["ending"] = kind
+	if kind == "venganza":
+		data.gold = int(data.gold) + 600
+		add_xp(400)
+	else:
+		data.gold = int(data.gold) + 300
+		add_xp(700)
+	save_game()
+
+
 func story_done(ch: int, lv: int) -> bool:
 	return (data.story.done as Dictionary).has("%d_%d" % [ch, lv])
 
@@ -447,6 +486,7 @@ func player_fighter() -> Dictionary:
 		"fue": stat("fue") + float(fx.fue) + int(pk.fue), "agi": stat("agi") + float(fx.agi) + int(pk.agi),
 		"def": stat("def") * 1.2 + eff_def("helmet", h) + eff_def("armor", a) + sdef + float(fx.def) + int(pk.def),
 		"wdmg": eff_dmg("weapon", w), "wacc": float(w.acc),
+		"enchant": enchant(),
 		"magic": 10.0 + stat("ene") * 1.4 + level() * 1.5, "weapon_id": w.id, "armed": true, "shield_def": sdef, "shield_max": sdef * 14,
 		"acc_high": float(fx.acc_high), "acc_low": float(fx.acc_low), "evade": float(fx.evade), "regen": float(fx.regen),
 		"look": {"kind": lin_kind(), "skin": ch.skin, "cloth": ch.cloth, "hair": ch.hair, "hair_c": ch.hair_c, "beard": ch.beard, "beard_c": ch.get("beard_c", ch.hair_c),

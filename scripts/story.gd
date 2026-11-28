@@ -28,7 +28,7 @@ const LINEAGES := {
 		"confess": "«Quise el mando del clan... pero el Emperador me lo ordenó. Búscalo en el Trono de Cuernos.»",
 	},
 	"enano": {
-		"name": "ENANO", "kind": "dwarf", "skin": "e7a67c", "hair": "bald", "hair_c": "c2410c", "beard": "full", "beard_c": "c2410c", "height": 0.84, "fat": 1.25,
+		"name": "ENANO", "kind": "dwarf", "skin": "e7a67c", "hair": "bald", "hair_c": "c2410c", "beard": "trenzas", "beard_c": "c2410c", "height": 0.84, "fat": 1.25,
 		"desc": "Herrero traicionado. Cada arma guarda una pista.", "bonus": "+ Defensa · − Puntería",
 		"traitor": "Borgrim", "traitor_ch": 2,
 		"origin": "Fuiste enano herrero, y tu maestro Borgrim forjó la jaula que te encerró. Te mandó a las Minas de Ceniza.",
@@ -181,7 +181,7 @@ static func enemy_fighter(ch: int, lv: int, lin_id: String) -> Dictionary:
 		look["hair_c"] = "e5e7eb"
 	elif kind == "dwarf":
 		look["hair"] = "bald"
-		look["beard"] = "full"
+		look["beard"] = "trenzas" if lv >= 2 else "full"
 		look["beard_c"] = ["c2410c", "92400e", "e5e7eb", "b45309", "ea580c"][lv]
 	elif kind == "human":
 		look["hair"] = ["short", "spiky", "short", "long", "short"][lv]
